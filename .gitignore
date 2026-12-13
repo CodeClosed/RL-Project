@@ -5,7 +5,9 @@ __pycache__/
 .pytest_cache/
 cache/
 data/city/*.graphml
-results/models/
+results/models/*
+!results/models/ppo_version_A_best.zip
+!results/models/ppo_version_B_best.zip
 results/tb_logs/
 .DS_Store
 Thumbs.db

@@ -104,7 +104,7 @@ def run_policy_for_replay(
         model_path = Path(resolved_map[policy])
         if not model_path.exists():
             raise FileNotFoundError(f"Model checkpoint for '{policy}' not found at {model_path}")
-        model = MaskablePPO.load(model_path)
+        model = MaskablePPO.load(model_path, device="cpu")
         version = "A" if policy == "ppo_A" else "B"
         metrics, sim = evaluate_rl_policy(
             model,

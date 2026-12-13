@@ -7,16 +7,14 @@ import json
 import math
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
-import networkx as nx
 import numpy as np
-import osmnx as ox
 import pandas as pd
-import requests
 import yaml
-from shapely.geometry import LineString, MultiPoint
-from sklearn.cluster import KMeans
+
+if TYPE_CHECKING:
+    import networkx as nx
 
 KM_PER_DEG_LAT = 111.32
 
@@ -289,6 +287,8 @@ def _extract_route_coords(
     graph: nx.MultiDiGraph, node_path: list[int], simplify_tol: float = 0.0005
 ) -> list[list[float]]:
     """Convert a node path on an OSMnx MultiDiGraph into simplified [[lon, lat], ...] coordinates."""
+    from shapely.geometry import LineString
+
     if len(node_path) <= 1:
         n = node_path[0]
         return [[float(graph.nodes[n]["x"]), float(graph.nodes[n]["y"])]] * 2
@@ -326,6 +326,8 @@ def _snap_elements_to_nodes(
     prefix: str,
 ) -> list[dict[str, Any]]:
     """Snap (lat, lon, name) points to nearest road nodes and map to zones."""
+    import osmnx as ox
+
     if not elements:
         return []
 
@@ -430,6 +432,8 @@ def _query_osm_facilities_bbox(
     timeout_sec: int = 20,
 ) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
     """Query hospital and ambulance station centers via Overpass with local OSMnx cache fallback."""
+    import requests
+
     west, south, east, north = bbox
     query = (
         f"[out:json][timeout:20];\n"
@@ -475,6 +479,11 @@ def _query_osm_facilities_bbox(
 
 def build_delhi_ncr_city(config: dict[str, Any], force: bool = False) -> CityModel:
     """Download/load Delhi NCR road network via OSMnx, cluster into zones, and compute travel-time matrix."""
+    import networkx as nx
+    import osmnx as ox
+    from shapely.geometry import MultiPoint
+    from sklearn.cluster import KMeans
+
     city_cfg = config["city"]
     cache_dir = Path(city_cfg["cache_dir"])
     if not force and (cache_dir / "travel_time_matrix.npy").exists():

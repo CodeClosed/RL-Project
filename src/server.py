@@ -37,8 +37,10 @@ def create_app(
     city_payload = serialize_city_payload(city)
     web_path = Path(web_dir)
     replays_dir = web_path / "replays"
-    web_path.mkdir(parents=True, exist_ok=True)
-    replays_dir.mkdir(parents=True, exist_ok=True)
+    if not web_path.exists():
+        web_path.mkdir(parents=True, exist_ok=True)
+    if not replays_dir.exists():
+        replays_dir.mkdir(parents=True, exist_ok=True)
     models_path = Path(models_dir)
     model_paths = {
         "ppo_A": models_path / "ppo_version_A_best.zip",
