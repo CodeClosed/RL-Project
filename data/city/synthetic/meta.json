@@ -1,0 +1,8 @@
+{
+  "name": "Synthetic Grid (3x3)",
+  "synthetic": true,
+  "num_zones": 9,
+  "grid_spacing_km": 3.0,
+  "speed_kph": 30.0,
+  "seed": 42
+}

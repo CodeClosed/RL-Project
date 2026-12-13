@@ -1,0 +1,54 @@
+{
+  "hospitals": [
+    {
+      "id": "hosp_0",
+      "name": "Synthetic Hospital 1",
+      "node_id": 1000,
+      "lat": 28.58695066475027,
+      "lon": 77.17830133970288,
+      "zone_id": 0
+    },
+    {
+      "id": "hosp_1",
+      "name": "Synthetic Hospital 2",
+      "node_id": 1004,
+      "lat": 28.6139,
+      "lon": 77.209,
+      "zone_id": 4
+    },
+    {
+      "id": "hosp_2",
+      "name": "Synthetic Hospital 3",
+      "node_id": 1008,
+      "lat": 28.640849335249733,
+      "lon": 77.23969866029712,
+      "zone_id": 8
+    }
+  ],
+  "stations": [
+    {
+      "id": "stn_0",
+      "name": "Synthetic Station 1",
+      "node_id": 1001,
+      "lat": 28.58695066475027,
+      "lon": 77.209,
+      "zone_id": 1
+    },
+    {
+      "id": "stn_1",
+      "name": "Synthetic Station 2",
+      "node_id": 1004,
+      "lat": 28.6139,
+      "lon": 77.209,
+      "zone_id": 4
+    },
+    {
+      "id": "stn_2",
+      "name": "Synthetic Station 3",
+      "node_id": 1007,
+      "lat": 28.640849335249733,
+      "lon": 77.209,
+      "zone_id": 7
+    }
+  ]
+}

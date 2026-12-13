@@ -1,0 +1,15 @@
+{
+  "name": "Delhi NCR",
+  "synthetic": false,
+  "num_zones": 40,
+  "places": [
+    "National Capital Territory of Delhi, India",
+    "Gurgaon, Haryana, India",
+    "Faridabad, Haryana, India",
+    "Ghaziabad, Uttar Pradesh, India",
+    "Noida, Uttar Pradesh, India"
+  ],
+  "seed": 42,
+  "num_graph_nodes": 10304,
+  "num_graph_edges": 19352
+}

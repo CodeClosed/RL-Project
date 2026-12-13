@@ -1,0 +1,1016 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="light">
+  <script>
+    try {
+      const saved = localStorage.getItem("color-scheme");
+      if (saved === "light" || saved === "dark") {
+        document.querySelector('meta[name="color-scheme"]').content = saved;
+      }
+    } catch (_) {}
+  </script>
+  <title>Delhi NCR Ambulance Dispatcher</title>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap">
+  <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <a href="#map-stage" class="skip-link">Skip to map &amp; playback controls</a>
+    <div id="sr-status" class="sr-only" aria-live="polite" aria-atomic="true"></div>
+
+    <header class="topbar">
+      <div class="topbar-left">
+        <button id="btn-toggle-sidebar" type="button" class="icon-btn" aria-expanded="true" aria-controls="sidebar" aria-label="Toggle sidebar" title="Toggle sidebar">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="3" y="3" width="18" height="18" rx="2"></rect>
+            <line x1="9" y1="3" x2="9" y2="21"></line>
+          </svg>
+        </button>
+        <div class="brand">
+          <img src="logo.svg" alt="" width="36" height="36" class="brand-logo" aria-hidden="true">
+          <div>
+            <h1>Delhi NCR Ambulance Dispatcher</h1>
+            <p id="brand-subtitle" class="subtitle">Dual-Policy Dispatch Simulation &middot; Delhi NCR Telemetry</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="topbar-right">
+        <div class="view-toggle" role="group" aria-label="Map layout mode">
+          <button id="btn-view-split" type="button" class="view-btn active" aria-pressed="true" title="Compare Map A and Map B side by side">Split</button>
+          <button id="btn-view-single" type="button" class="view-btn" aria-pressed="false" title="Focus on one map at a time (switch between Map A and Map B)">Single</button>
+        </div>
+        <div id="single-pane-switcher" class="view-toggle" role="group" aria-label="Select map in single view" hidden>
+          <button id="btn-single-pane-left" type="button" class="view-btn active" aria-pressed="true" title="Show Map A">Map A</button>
+          <button id="btn-single-pane-right" type="button" class="view-btn" aria-pressed="false" title="Show Map B">Map B</button>
+        </div>
+        <label id="sync-toggle-wrap" class="sync-toggle" title="Keep Map A and Map B camera views synchronized">
+          <input id="chk-sync-maps" type="checkbox" checked>
+          <span>Sync Maps</span>
+        </label>
+        <button id="btn-help" type="button" class="ghost-btn theme-btn" aria-label="Help and keyboard shortcuts" title="Help &amp; shortcuts (?)">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="10"></circle>
+            <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"></path>
+            <line x1="12" y1="17" x2="12.01" y2="17"></line>
+          </svg>
+          <span class="help-label">Help</span>
+        </button>
+        <button id="btn-theme-toggle" type="button" class="ghost-btn theme-btn" aria-label="Switch color theme">
+          <svg class="theme-icon-light" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"></path>
+          </svg>
+          <svg class="theme-icon-dark" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="4"></circle>
+            <path d="M12 2v2"></path><path d="M12 20v2"></path>
+            <path d="m4.93 4.93 1.41 1.41"></path><path d="m17.66 17.66 1.41 1.41"></path>
+            <path d="M2 12h2"></path><path d="M20 12h2"></path>
+            <path d="m6.34 17.66-1.41 1.41"></path><path d="m19.07 4.93-1.41 1.41"></path>
+          </svg>
+          <span class="theme-label-light">Dark Mode</span>
+          <span class="theme-label-dark">Light Mode</span>
+        </button>
+      </div>
+    </header>
+
+    <div id="global-alert" class="global-alert" role="alert" hidden>
+      <span id="global-alert-text"></span>
+      <div class="global-alert-actions">
+        <button id="btn-alert-retry" type="button" class="secondary-btn compact-btn" hidden>Retry</button>
+        <button id="btn-alert-secondary" type="button" class="ghost-btn compact-btn" hidden></button>
+        <button id="btn-alert-dismiss" type="button" class="ghost-btn compact-btn">Dismiss</button>
+      </div>
+    </div>
+
+    <div class="workspace" id="workspace">
+      <div id="sidebar-backdrop" class="sidebar-backdrop"></div>
+
+      <aside id="sidebar" class="sidebar" aria-label="Simulation sidebar">
+        <div class="sidebar-head-bar">
+          <div class="sidebar-tablist" role="tablist" aria-label="Sidebar sections">
+            <button type="button" role="tab" id="tab-controls" aria-selected="true" aria-controls="panel-controls" tabindex="0" data-panel="panel-controls">Controls</button>
+            <button type="button" role="tab" id="tab-layers" aria-selected="false" aria-controls="panel-layers" tabindex="-1" data-panel="panel-layers">Layers</button>
+            <button type="button" role="tab" id="tab-fleet" aria-selected="false" aria-controls="panel-fleet" tabindex="-1" data-panel="panel-fleet">Fleet</button>
+            <button type="button" role="tab" id="tab-metrics" aria-selected="false" aria-controls="panel-metrics" tabindex="-1" data-panel="panel-metrics">Metrics</button>
+          </div>
+          <button id="btn-close-sidebar" type="button" class="icon-btn mobile-drawer-close" aria-label="Close sidebar" title="Close sidebar">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <line x1="18" y1="6" x2="6" y2="18"></line>
+              <line x1="6" y1="6" x2="18" y2="18"></line>
+            </svg>
+          </button>
+        </div>
+
+        <div class="sidebar-panels">
+          <!-- CONTROLS TAB -->
+          <section id="panel-controls" class="tab-panel" role="tabpanel" aria-labelledby="tab-controls">
+            <div class="panel-inner">
+              <div class="section-block">
+                <div class="section-header">
+                  <h2>Simulation Source</h2>
+                </div>
+                <div class="segmented" role="group" aria-label="Data source mode">
+                  <button id="btn-mode-replay" type="button" class="seg-btn active" aria-pressed="true">Saved Replay</button>
+                  <button id="btn-mode-live" type="button" class="seg-btn" aria-pressed="false">Live Run</button>
+                </div>
+              </div>
+
+              <div id="replay-controls" class="section-block">
+                <h2>Shared Replay Dataset</h2>
+                <p class="hint">Both maps replay the exact same emergency call sequence so dispatch behavior stays comparable.</p>
+                <div class="field">
+                  <span class="field-label-row">
+                    <label for="select-replay-file">Saved Run</label>
+                    <button id="btn-load-replays" type="button" class="icon-btn icon-btn-sm" title="Reload selected replay" aria-label="Reload selected replay">
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path>
+                        <path d="M3 3v5h5"></path>
+                      </svg>
+                    </button>
+                  </span>
+                  <select id="select-replay-file">
+                    <option value="replays/delhi_ncr_seed2000.json">Delhi NCR &middot; Seed 2000</option>
+                  </select>
+                </div>
+              </div>
+
+              <div id="live-controls" class="section-block" hidden>
+                <h2>Live Simulation Setup</h2>
+                <p id="live-offline-note" class="status-note status-note-warn" hidden>Local server is offline. Live simulation requires the local server; Saved Replay remains available. <button id="btn-retry-meta" type="button" class="link-btn">Retry Connection</button> <button id="btn-offline-replay" type="button" class="link-btn">Switch to Saved Replay</button></p>
+                <p class="hint">Configure one shared environment for both maps, then run it below or press Play.</p>
+
+                <fieldset id="live-setup-fieldset" class="live-fieldset">
+                  <div class="pane-config-card">
+                    <div class="pane-config-title">
+                      <span class="badge-chip">Shared Environment</span>
+                      <strong>Map A &amp; Map B</strong>
+                    </div>
+                    <div class="field-grid">
+                      <label class="field">
+                        <span>Scenario</span>
+                        <select id="live-scenario">
+                          <option value="normal" selected>Normal Operations</option>
+                          <option value="rush_hour">Heavy Load &amp; Congestion</option>
+                          <option value="local_surge">Major Incident (Local Surge)</option>
+                          <option value="shifted">Shifted Hotspots</option>
+                        </select>
+                      </label>
+                      <label class="field">
+                        <span>Time of Day</span>
+                        <select id="live-start-hour">
+                          <option value="7">07:00 (Morning Rush)</option>
+                          <option value="12">12:00 (Midday)</option>
+                          <option value="17" selected>17:00 (Evening Peak)</option>
+                          <option value="23">23:00 (Late Night)</option>
+                        </select>
+                      </label>
+                      <div class="field">
+                        <span class="field-label-row">
+                          <label for="live-seed">Seed</label>
+                          <button type="button" class="toggletip-btn" interestfor="tip-seed" popovertarget="tip-seed" popovertargetaction="toggle" aria-expanded="false" aria-describedby="tip-seed" aria-label="Explain Seed">i</button>
+                        </span>
+                        <input id="live-seed" type="number" min="0" max="999999" value="2000">
+                        <div id="tip-seed" popover="hint" role="tooltip" class="toggletip-popover">
+                          Random seed for emergency call timing and locations. Using the same seed guarantees reproducible calls across runs.
+                        </div>
+                      </div>
+                      <label id="live-surge-zone-wrap" class="field field-full" hidden>
+                        <span>Surge Zone</span>
+                        <select id="live-surge-zone">
+                          <option value="auto">Auto (Busiest Zone)</option>
+                        </select>
+                      </label>
+                      <label class="field field-full" for="live-fleet-size">
+                        <span class="field-label-row">
+                          <span>Fleet Size (1&ndash;20)</span>
+                          <strong id="live-fleet-size-label">20</strong>
+                        </span>
+                        <input id="live-fleet-size" type="range" min="1" max="20" step="1" value="20">
+                      </label>
+                    </div>
+                  </div>
+                </fieldset>
+
+                <button id="btn-run-live" type="button" class="secondary-btn full-width">Run Live Simulation</button>
+                <p id="live-status" class="status-note">Ready &mdash; click Run Live Simulation or press Play.</p>
+              </div>
+
+              <div class="section-block">
+                <h2>Dispatch Engines</h2>
+                <p class="hint">Select the dispatch engine assigned to each map.</p>
+                <div class="field-grid">
+                  <label class="field">
+                    <span><span class="pane-tag tag-a">Map A</span> Engine</span>
+                    <select id="select-engine-left">
+                      <option value="nearest_free">Nearest First</option>
+                    </select>
+                  </label>
+                  <label class="field map-b-only">
+                    <span><span class="pane-tag tag-b">Map B</span> Engine</span>
+                    <select id="select-engine-right">
+                      <option value="nearest_free">Nearest First</option>
+                    </select>
+                  </label>
+                </div>
+                <p id="same-engine-note" class="status-note map-b-only">Both maps currently run the same engine. Use <strong>Single</strong> view in the top bar for a full-width map.</p>
+                <p id="engine-guide-note" class="hint"></p>
+              </div>
+            </div>
+          </section>
+
+          <!-- LAYERS TAB -->
+          <section id="panel-layers" class="tab-panel" role="tabpanel" aria-labelledby="tab-layers" hidden>
+            <div class="panel-inner">
+              <div class="section-block">
+                <div class="section-header">
+                  <h2>Map Layers</h2>
+                  <button id="btn-layers-show-all" type="button" class="link-btn">Show All</button>
+                </div>
+                <p class="hint">Toggle layers on or off, or select <strong>Only</strong> to isolate a single layer.</p>
+
+                <div class="layer-group">
+                  <h3>Infrastructure</h3>
+                  <div class="layer-row">
+                    <label class="switch-label">
+                      <input type="checkbox" class="layer-toggle" data-layer="hospitals" checked>
+                      <span class="switch-ui" aria-hidden="true"></span>
+                      <span class="swatch hospital"></span>
+                      <span>Hospitals</span>
+                    </label>
+                    <button type="button" class="only-btn" data-only-layer="hospitals">Only</button>
+                  </div>
+                  <div class="layer-row">
+                    <label class="switch-label">
+                      <input type="checkbox" class="layer-toggle" data-layer="stations">
+                      <span class="switch-ui" aria-hidden="true"></span>
+                      <span class="swatch station"></span>
+                      <span>Home Stations</span>
+                    </label>
+                    <button type="button" class="only-btn" data-only-layer="stations">Only</button>
+                  </div>
+                  <div class="layer-row">
+                    <label class="switch-label">
+                      <input type="checkbox" class="layer-toggle" data-layer="zones">
+                      <span class="switch-ui" aria-hidden="true"></span>
+                      <span class="swatch zone"></span>
+                      <span>Dispatch Zones</span>
+                    </label>
+                    <button type="button" class="only-btn" data-only-layer="zones">Only</button>
+                  </div>
+                </div>
+
+                <div class="layer-group">
+                  <h3>Live Operations</h3>
+                  <div class="layer-row">
+                    <label class="switch-label">
+                      <input type="checkbox" class="layer-toggle" data-layer="ambulances" checked>
+                      <span class="switch-ui" aria-hidden="true"></span>
+                      <span class="swatch idle"></span>
+                      <span>Ambulances</span>
+                    </label>
+                    <button type="button" class="only-btn" data-only-layer="ambulances">Only</button>
+                  </div>
+                  <div class="layer-row">
+                    <label class="switch-label">
+                      <input type="checkbox" class="layer-toggle" data-layer="calls" checked>
+                      <span class="switch-ui" aria-hidden="true"></span>
+                      <span class="swatch call"></span>
+                      <span>Active Emergencies</span>
+                    </label>
+                    <button type="button" class="only-btn" data-only-layer="calls">Only</button>
+                  </div>
+                  <div class="layer-row">
+                    <label class="switch-label">
+                      <input type="checkbox" class="layer-toggle" data-layer="routes" checked>
+                      <span class="switch-ui" aria-hidden="true"></span>
+                      <span class="swatch route"></span>
+                      <span>Routes &amp; Trails</span>
+                    </label>
+                    <button type="button" class="only-btn" data-only-layer="routes">Only</button>
+                  </div>
+                </div>
+
+                <label class="field" for="hospital-lookup">
+                  <span>Inspect Hospital (Keyboard Lookup)</span>
+                  <select id="hospital-lookup">
+                    <option value="">Jump to a hospital&hellip;</option>
+                  </select>
+                </label>
+              </div>
+            </div>
+          </section>
+
+          <!-- FLEET TAB -->
+          <section id="panel-fleet" class="tab-panel" role="tabpanel" aria-labelledby="tab-fleet" hidden>
+            <div class="panel-inner">
+              <div id="unit-inspector" class="unit-inspector" hidden>
+                <div class="inspector-head">
+                  <h2 id="inspector-title">Unit #0 &mdash; Isolated</h2>
+                  <button id="btn-clear-isolation" type="button" class="ghost-btn compact-btn">Show All</button>
+                </div>
+                <div class="inspector-grid">
+                  <div class="inspector-pane-col">
+                    <span class="pane-tag tag-a">Map A</span>
+                    <dl id="inspector-details-left" class="inspector-dl"></dl>
+                  </div>
+                  <div class="inspector-pane-col map-b-only">
+                    <span class="pane-tag tag-b">Map B</span>
+                    <dl id="inspector-details-right" class="inspector-dl"></dl>
+                  </div>
+                </div>
+                <label class="follow-check">
+                  <input id="chk-follow-unit" type="checkbox">
+                  <span>Follow unit camera during playback</span>
+                </label>
+              </div>
+
+              <div class="section-block">
+                <div class="section-header">
+                  <h2>Ambulance Fleet <span id="fleet-count-badge" class="badge-chip">20</span></h2>
+                  <select id="fleet-pane-source" class="mini-select map-b-only" aria-label="Fleet list source map">
+                    <option value="left">Map A Status</option>
+                    <option value="right">Map B Status</option>
+                  </select>
+                </div>
+                <p class="hint">Select any unit below or click an ambulance on the map to isolate it.</p>
+                <p id="fleet-pending-note" class="status-note" hidden></p>
+
+                <div class="filter-chips" role="group" aria-label="Filter fleet by status">
+                  <button type="button" class="chip active" data-fleet-filter="all" aria-pressed="true">All</button>
+                  <button type="button" class="chip" data-fleet-filter="idle" aria-pressed="false">Idle</button>
+                  <button type="button" class="chip" data-fleet-filter="to_call" aria-pressed="false">En Route</button>
+                  <button type="button" class="chip" data-fleet-filter="on_scene" aria-pressed="false">On Scene</button>
+                  <button type="button" class="chip" data-fleet-filter="to_hospital" aria-pressed="false">Transporting</button>
+                  <button type="button" class="chip" id="chip-filter-reposition" data-fleet-filter="reposition" aria-pressed="false" hidden>Repositioning</button>
+                </div>
+
+                <ul id="fleet-list" class="fleet-list"></ul>
+              </div>
+            </div>
+          </section>
+
+          <!-- METRICS TAB -->
+          <section id="panel-metrics" class="tab-panel" role="tabpanel" aria-labelledby="tab-metrics" hidden>
+            <div class="panel-inner">
+              <div class="section-block">
+                <div class="section-header">
+                  <h2>Performance Comparison</h2>
+                  <div class="section-header-actions">
+                    <span class="badge-chip map-b-only">Map A vs Map B</span>
+                    <button id="btn-export-metrics" type="button" class="ghost-btn compact-btn" title="Download metrics comparison as CSV">Export CSV</button>
+                  </div>
+                </div>
+                <p class="hint">Diff shows <strong class="map-b-only">|A &minus; B|</strong><span class="map-b-only">, colored by the winning map</span><span id="metrics-single-label" class="single-only-text" hidden>Map A metrics</span>. Click any <strong>i</strong> icon for metric definitions.</p>
+
+                <article id="metrics-verdict" class="verdict-card winner-pending map-b-only">
+                  <header class="verdict-head">
+                    <span id="verdict-status-badge" class="verdict-badge">Waiting</span>
+                    <span id="verdict-scorecard" class="verdict-scorecard">Scorecard: --</span>
+                  </header>
+                  <div id="verdict-headline" class="verdict-headline">Waiting for served emergencies&hellip;</div>
+                  <p id="verdict-margin" class="verdict-margin">Start playback or scrub the timeline to compare Map A and Map B.</p>
+                  <div id="verdict-highlights" class="verdict-highlights"></div>
+                </article>
+
+                <div class="metrics-columns-head" aria-hidden="true">
+                  <span>Map A</span>
+                  <span class="map-b-only">Map B</span>
+                  <span class="map-b-only">|A &minus; B|</span>
+                </div>
+
+                <div id="metrics-list" class="metrics-stack">
+                  <h3 class="metrics-group-title">Response &amp; SLA</h3>
+
+                  <!-- Metric: Average Response Time -->
+                  <article class="metric-card">
+                    <div class="metric-head">
+                      <span class="metric-name">Average Response Time</span>
+                      <button type="button" class="toggletip-btn" interestfor="tip-avg-resp" popovertarget="tip-avg-resp" popovertargetaction="toggle" aria-expanded="false" aria-describedby="tip-avg-resp" aria-label="Explain Average Response Time">i</button>
+                      <div id="tip-avg-resp" popover="hint" role="tooltip" class="toggletip-popover">
+                        Average minutes elapsed from when an emergency call is placed until an ambulance arrives on scene. Lower is better.
+                      </div>
+                    </div>
+                    <div class="metric-compare">
+                      <div class="metric-col"><span class="pane-tag tag-a">A</span><strong id="m-left-avg-resp">--</strong></div>
+                      <div class="metric-col map-b-only"><span class="pane-tag tag-b">B</span><strong id="m-right-avg-resp">--</strong></div>
+                      <div class="metric-delta map-b-only" id="m-delta-avg-resp">--</div>
+                    </div>
+                  </article>
+
+                  <!-- Metric: Median Response Time (P50) -->
+                  <article class="metric-card">
+                    <div class="metric-head">
+                      <span class="metric-name">Median Response Time (P50)</span>
+                      <button type="button" class="toggletip-btn" interestfor="tip-p50" popovertarget="tip-p50" popovertargetaction="toggle" aria-expanded="false" aria-describedby="tip-p50" aria-label="Explain Median Response Time">i</button>
+                      <div id="tip-p50" popover="hint" role="tooltip" class="toggletip-popover">
+                        50% of served emergencies were reached within this many minutes (typical response experience unaffected by extreme outliers). Lower is better.
+                      </div>
+                    </div>
+                    <div class="metric-compare">
+                      <div class="metric-col"><span class="pane-tag tag-a">A</span><strong id="m-left-p50">--</strong></div>
+                      <div class="metric-col map-b-only"><span class="pane-tag tag-b">B</span><strong id="m-right-p50">--</strong></div>
+                      <div class="metric-delta map-b-only" id="m-delta-p50">--</div>
+                    </div>
+                  </article>
+
+                  <!-- Metric: P90 Response Time -->
+                  <article class="metric-card">
+                    <div class="metric-head">
+                      <span class="metric-name">90th Percentile Response (P90)</span>
+                      <button type="button" class="toggletip-btn" interestfor="tip-p90" popovertarget="tip-p90" popovertargetaction="toggle" aria-expanded="false" aria-describedby="tip-p90" aria-label="Explain 90th Percentile Response">i</button>
+                      <div id="tip-p90" popover="hint" role="tooltip" class="toggletip-popover">
+                        90% of served emergencies were reached within this many minutes. Measures worst-case delays during busy periods. Lower is better.
+                      </div>
+                    </div>
+                    <div class="metric-compare">
+                      <div class="metric-col"><span class="pane-tag tag-a">A</span><strong id="m-left-p90">--</strong></div>
+                      <div class="metric-col map-b-only"><span class="pane-tag tag-b">B</span><strong id="m-right-p90">--</strong></div>
+                      <div class="metric-delta map-b-only" id="m-delta-p90">--</div>
+                    </div>
+                  </article>
+
+                  <!-- Metric: Worst-Case Response (Max) -->
+                  <article class="metric-card">
+                    <div class="metric-head">
+                      <span class="metric-name">Worst-Case Response (Max)</span>
+                      <button type="button" class="toggletip-btn" interestfor="tip-max-resp" popovertarget="tip-max-resp" popovertargetaction="toggle" aria-expanded="false" aria-describedby="tip-max-resp" aria-label="Explain Worst-Case Response">i</button>
+                      <div id="tip-max-resp" popover="hint" role="tooltip" class="toggletip-popover">
+                        Longest response time recorded among all served emergencies so far. Shows tail-risk exposure during peak congestion. Lower is better.
+                      </div>
+                    </div>
+                    <div class="metric-compare">
+                      <div class="metric-col"><span class="pane-tag tag-a">A</span><strong id="m-left-max-resp">--</strong></div>
+                      <div class="metric-col map-b-only"><span class="pane-tag tag-b">B</span><strong id="m-right-max-resp">--</strong></div>
+                      <div class="metric-delta map-b-only" id="m-delta-max-resp">--</div>
+                    </div>
+                  </article>
+
+                  <!-- Metric: Critical Avg Response -->
+                  <article class="metric-card">
+                    <div class="metric-head">
+                      <span class="metric-name">Critical Avg Response</span>
+                      <button type="button" class="toggletip-btn" interestfor="tip-crit-avg" popovertarget="tip-crit-avg" popovertargetaction="toggle" aria-expanded="false" aria-describedby="tip-crit-avg" aria-label="Explain Critical Average Response">i</button>
+                      <div id="tip-crit-avg" popover="hint" role="tooltip" class="toggletip-popover">
+                        Average response time in minutes across Priority 1 (Critical) emergencies only. Lower is better.
+                      </div>
+                    </div>
+                    <div class="metric-compare">
+                      <div class="metric-col"><span class="pane-tag tag-a">A</span><strong id="m-left-crit-avg">--</strong></div>
+                      <div class="metric-col map-b-only"><span class="pane-tag tag-b">B</span><strong id="m-right-crit-avg">--</strong></div>
+                      <div class="metric-delta map-b-only" id="m-delta-crit-avg">--</div>
+                    </div>
+                  </article>
+
+                  <!-- Metric: Standard Avg Response -->
+                  <article class="metric-card">
+                    <div class="metric-head">
+                      <span class="metric-name">Standard Avg Response</span>
+                      <button type="button" class="toggletip-btn" interestfor="tip-std-avg" popovertarget="tip-std-avg" popovertargetaction="toggle" aria-expanded="false" aria-describedby="tip-std-avg" aria-label="Explain Standard Average Response">i</button>
+                      <div id="tip-std-avg" popover="hint" role="tooltip" class="toggletip-popover">
+                        Average response time in minutes across Priority 2 (Standard) emergencies only. Lower is better.
+                      </div>
+                    </div>
+                    <div class="metric-compare">
+                      <div class="metric-col"><span class="pane-tag tag-a">A</span><strong id="m-left-std-avg">--</strong></div>
+                      <div class="metric-col map-b-only"><span class="pane-tag tag-b">B</span><strong id="m-right-std-avg">--</strong></div>
+                      <div class="metric-delta map-b-only" id="m-delta-std-avg">--</div>
+                    </div>
+                  </article>
+
+                  <!-- Metric: Critical On-Time Rate -->
+                  <article class="metric-card">
+                    <div class="metric-head">
+                      <span class="metric-name">Critical On-Time (&le; <span id="metric-target-min">8</span> min)</span>
+                      <button type="button" class="toggletip-btn" interestfor="tip-crit-ontime" popovertarget="tip-crit-ontime" popovertargetaction="toggle" aria-expanded="false" aria-describedby="tip-crit-ontime" aria-label="Explain Critical On-Time Rate">i</button>
+                      <div id="tip-crit-ontime" popover="hint" role="tooltip" class="toggletip-popover">
+                        Percentage of Priority 1 (Critical) emergencies reached within the 8-minute life-threatening target. Higher is better.
+                      </div>
+                    </div>
+                    <div class="metric-compare">
+                      <div class="metric-col"><span class="pane-tag tag-a">A</span><strong id="m-left-crit-ontime">--</strong></div>
+                      <div class="metric-col map-b-only"><span class="pane-tag tag-b">B</span><strong id="m-right-crit-ontime">--</strong></div>
+                      <div class="metric-delta map-b-only" id="m-delta-crit-ontime">--</div>
+                    </div>
+                    <div class="dual-bars" aria-hidden="true">
+                      <div class="bar-track"><div id="bar-left-crit-ontime" class="bar-fill fill-a"></div></div>
+                      <div class="bar-track map-b-only"><div id="bar-right-crit-ontime" class="bar-fill fill-b"></div></div>
+                    </div>
+                  </article>
+
+                  <!-- Metric: Standard On-Time Rate -->
+                  <article class="metric-card">
+                    <div class="metric-head">
+                      <span class="metric-name">Standard On-Time (&le; <span id="metric-std-target-min">15</span> min)</span>
+                      <button type="button" class="toggletip-btn" interestfor="tip-std-ontime" popovertarget="tip-std-ontime" popovertargetaction="toggle" aria-expanded="false" aria-describedby="tip-std-ontime" aria-label="Explain Standard On-Time Rate">i</button>
+                      <div id="tip-std-ontime" popover="hint" role="tooltip" class="toggletip-popover">
+                        Percentage of Priority 2 (Standard) emergencies reached within the 15-minute target. Higher is better.
+                      </div>
+                    </div>
+                    <div class="metric-compare">
+                      <div class="metric-col"><span class="pane-tag tag-a">A</span><strong id="m-left-std-ontime">--</strong></div>
+                      <div class="metric-col map-b-only"><span class="pane-tag tag-b">B</span><strong id="m-right-std-ontime">--</strong></div>
+                      <div class="metric-delta map-b-only" id="m-delta-std-ontime">--</div>
+                    </div>
+                    <div class="dual-bars" aria-hidden="true">
+                      <div class="bar-track"><div id="bar-left-std-ontime" class="bar-fill fill-a"></div></div>
+                      <div class="bar-track map-b-only"><div id="bar-right-std-ontime" class="bar-fill fill-b"></div></div>
+                    </div>
+                  </article>
+
+                  <!-- Metric: Overall On-Time SLA -->
+                  <article class="metric-card">
+                    <div class="metric-head">
+                      <span class="metric-name">Overall On-Time SLA</span>
+                      <button type="button" class="toggletip-btn" interestfor="tip-overall-ontime" popovertarget="tip-overall-ontime" popovertargetaction="toggle" aria-expanded="false" aria-describedby="tip-overall-ontime" aria-label="Explain Overall On-Time SLA">i</button>
+                      <div id="tip-overall-ontime" popover="hint" role="tooltip" class="toggletip-popover">
+                        Combined share of all served calls (Critical &le;8 min and Standard &le;15 min) that met their priority-specific SLA target. Higher is better.
+                      </div>
+                    </div>
+                    <div class="metric-compare">
+                      <div class="metric-col"><span class="pane-tag tag-a">A</span><strong id="m-left-overall-ontime">--</strong></div>
+                      <div class="metric-col map-b-only"><span class="pane-tag tag-b">B</span><strong id="m-right-overall-ontime">--</strong></div>
+                      <div class="metric-delta map-b-only" id="m-delta-overall-ontime">--</div>
+                    </div>
+                    <div class="dual-bars" aria-hidden="true">
+                      <div class="bar-track"><div id="bar-left-overall-ontime" class="bar-fill fill-a"></div></div>
+                      <div class="bar-track map-b-only"><div id="bar-right-overall-ontime" class="bar-fill fill-b"></div></div>
+                    </div>
+                  </article>
+
+                  <h3 class="metrics-group-title">Workload &amp; Queue</h3>
+
+                  <!-- Metric: Emergencies Served -->
+                  <article class="metric-card">
+                    <div class="metric-head">
+                      <span class="metric-name">Emergencies Served</span>
+                      <button type="button" class="toggletip-btn" interestfor="tip-served" popovertarget="tip-served" popovertargetaction="toggle" aria-expanded="false" aria-describedby="tip-served" aria-label="Explain Emergencies Served">i</button>
+                      <div id="tip-served" popover="hint" role="tooltip" class="toggletip-popover">
+                        Number of emergency calls where an ambulance has arrived on scene so far out of total calls generated up to the current clock.
+                      </div>
+                    </div>
+                    <div class="metric-compare">
+                      <div class="metric-col"><span class="pane-tag tag-a">A</span><strong id="m-left-served">0</strong></div>
+                      <div class="metric-col map-b-only"><span class="pane-tag tag-b">B</span><strong id="m-right-served">0</strong></div>
+                      <div class="metric-delta map-b-only" id="m-delta-served">--</div>
+                    </div>
+                  </article>
+
+                  <!-- Metric: Currently Waiting -->
+                  <article class="metric-card">
+                    <div class="metric-head">
+                      <span class="metric-name">Currently Waiting</span>
+                      <button type="button" class="toggletip-btn" interestfor="tip-waiting" popovertarget="tip-waiting" popovertargetaction="toggle" aria-expanded="false" aria-describedby="tip-waiting" aria-label="Explain Currently Waiting">i</button>
+                      <div id="tip-waiting" popover="hint" role="tooltip" class="toggletip-popover">
+                        Active emergencies right now that have not yet been reached by an ambulance (either queued or waiting for unit arrival). Lower is better.
+                      </div>
+                    </div>
+                    <div class="metric-compare">
+                      <div class="metric-col"><span class="pane-tag tag-a">A</span><strong id="m-left-waiting">0</strong></div>
+                      <div class="metric-col map-b-only"><span class="pane-tag tag-b">B</span><strong id="m-right-waiting">0</strong></div>
+                      <div class="metric-delta map-b-only" id="m-delta-waiting">--</div>
+                    </div>
+                  </article>
+
+                  <!-- Metric: Average Queue Wait -->
+                  <article class="metric-card">
+                    <div class="metric-head">
+                      <span class="metric-name">Average Queue Wait</span>
+                      <button type="button" class="toggletip-btn" interestfor="tip-queue" popovertarget="tip-queue" popovertargetaction="toggle" aria-expanded="false" aria-describedby="tip-queue" aria-label="Explain Average Queue Wait">i</button>
+                      <div id="tip-queue" popover="hint" role="tooltip" class="toggletip-popover">
+                        Average minutes an emergency waited in the dispatch queue before any free ambulance could be assigned to it. 0.0m means a unit was always free immediately.
+                      </div>
+                    </div>
+                    <div class="metric-compare">
+                      <div class="metric-col"><span class="pane-tag tag-a">A</span><strong id="m-left-queue">--</strong></div>
+                      <div class="metric-col map-b-only"><span class="pane-tag tag-b">B</span><strong id="m-right-queue">--</strong></div>
+                      <div class="metric-delta map-b-only" id="m-delta-queue">--</div>
+                    </div>
+                  </article>
+
+                  <!-- Metric: Max Queue Wait -->
+                  <article class="metric-card">
+                    <div class="metric-head">
+                      <span class="metric-name">Max Queue Wait</span>
+                      <button type="button" class="toggletip-btn" interestfor="tip-max-queue" popovertarget="tip-max-queue" popovertargetaction="toggle" aria-expanded="false" aria-describedby="tip-max-queue" aria-label="Explain Max Queue Wait">i</button>
+                      <div id="tip-max-queue" popover="hint" role="tooltip" class="toggletip-popover">
+                        Longest time any emergency waited in the dispatch queue before an ambulance was assigned. Lower is better.
+                      </div>
+                    </div>
+                    <div class="metric-compare">
+                      <div class="metric-col"><span class="pane-tag tag-a">A</span><strong id="m-left-max-queue">--</strong></div>
+                      <div class="metric-col map-b-only"><span class="pane-tag tag-b">B</span><strong id="m-right-max-queue">--</strong></div>
+                      <div class="metric-delta map-b-only" id="m-delta-max-queue">--</div>
+                    </div>
+                  </article>
+
+                  <!-- Metric: Average Drive Time -->
+                  <article class="metric-card">
+                    <div class="metric-head">
+                      <span class="metric-name">Average Drive Time</span>
+                      <button type="button" class="toggletip-btn" interestfor="tip-avg-drive" popovertarget="tip-avg-drive" popovertargetaction="toggle" aria-expanded="false" aria-describedby="tip-avg-drive" aria-label="Explain Average Drive Time">i</button>
+                      <div id="tip-avg-drive" popover="hint" role="tooltip" class="toggletip-popover">
+                        Average en-route driving minutes from dispatch assignment to arriving on scene (excludes queue wait). Reflects spatial unit positioning. Lower is better.
+                      </div>
+                    </div>
+                    <div class="metric-compare">
+                      <div class="metric-col"><span class="pane-tag tag-a">A</span><strong id="m-left-avg-drive">--</strong></div>
+                      <div class="metric-col map-b-only"><span class="pane-tag tag-b">B</span><strong id="m-right-avg-drive">--</strong></div>
+                      <div class="metric-delta map-b-only" id="m-delta-avg-drive">--</div>
+                    </div>
+                  </article>
+
+                  <!-- Metric: Fleet Utilization -->
+                  <article class="metric-card">
+                    <div class="metric-head">
+                      <span class="metric-name">Fleet Utilization</span>
+                      <button type="button" class="toggletip-btn" interestfor="tip-util" popovertarget="tip-util" popovertargetaction="toggle" aria-expanded="false" aria-describedby="tip-util" aria-label="Explain Fleet Utilization">i</button>
+                      <div id="tip-util" popover="hint" role="tooltip" class="toggletip-popover">
+                        Share of ambulances currently busy (en route, on scene, or transporting). Lower utilization leaves more reserve units available for critical surges.
+                      </div>
+                    </div>
+                    <div class="metric-compare">
+                      <div class="metric-col"><span class="pane-tag tag-a">A</span><strong id="m-left-util">--</strong></div>
+                      <div class="metric-col map-b-only"><span class="pane-tag tag-b">B</span><strong id="m-right-util">--</strong></div>
+                      <div class="metric-delta map-b-only" id="m-delta-util">--</div>
+                    </div>
+                    <div class="dual-bars" aria-hidden="true">
+                      <div class="bar-track"><div id="bar-left-util" class="bar-fill fill-a"></div></div>
+                      <div class="bar-track map-b-only"><div id="bar-right-util" class="bar-fill fill-b"></div></div>
+                    </div>
+                  </article>
+
+                  <h3 class="metrics-group-title">Fleet Positioning</h3>
+
+                  <!-- Metric: Reposition Moves -->
+                  <article class="metric-card">
+                    <div class="metric-head">
+                      <span class="metric-name">Reposition Moves</span>
+                      <button type="button" class="toggletip-btn" interestfor="tip-repositions" popovertarget="tip-repositions" popovertargetaction="toggle" aria-expanded="false" aria-describedby="tip-repositions" aria-label="Explain Reposition Moves">i</button>
+                      <div id="tip-repositions" popover="hint" role="tooltip" class="toggletip-popover">
+                        Total proactive standby relocation trips started so far to cover high-demand zones before calls arrive.
+                      </div>
+                    </div>
+                    <div class="metric-compare">
+                      <div class="metric-col"><span class="pane-tag tag-a">A</span><strong id="m-left-repositions">0</strong></div>
+                      <div class="metric-col map-b-only"><span class="pane-tag tag-b">B</span><strong id="m-right-repositions">0</strong></div>
+                      <div class="metric-delta map-b-only" id="m-delta-repositions">--</div>
+                    </div>
+                  </article>
+
+                  <!-- Metric: Reposition Travel Time -->
+                  <article class="metric-card">
+                    <div class="metric-head">
+                      <span class="metric-name">Reposition Travel Time</span>
+                      <button type="button" class="toggletip-btn" interestfor="tip-reposition-min" popovertarget="tip-reposition-min" popovertargetaction="toggle" aria-expanded="false" aria-describedby="tip-reposition-min" aria-label="Explain Reposition Travel Time">i</button>
+                      <div id="tip-reposition-min" popover="hint" role="tooltip" class="toggletip-popover">
+                        Cumulative fleet minutes spent driving on proactive repositioning moves up to the current simulation clock.
+                      </div>
+                    </div>
+                    <div class="metric-compare">
+                      <div class="metric-col"><span class="pane-tag tag-a">A</span><strong id="m-left-reposition-min">0.0m</strong></div>
+                      <div class="metric-col map-b-only"><span class="pane-tag tag-b">B</span><strong id="m-right-reposition-min">0.0m</strong></div>
+                      <div class="metric-delta map-b-only" id="m-delta-reposition-min">--</div>
+                    </div>
+                  </article>
+
+                  <!-- Metric: Mid-Reposition Redirects -->
+                  <article class="metric-card">
+                    <div class="metric-head">
+                      <span class="metric-name">Mid-Reposition Redirects</span>
+                      <button type="button" class="toggletip-btn" interestfor="tip-redirects" popovertarget="tip-redirects" popovertargetaction="toggle" aria-expanded="false" aria-describedby="tip-redirects" aria-label="Explain Mid-Reposition Redirects">i</button>
+                      <div id="tip-redirects" popover="hint" role="tooltip" class="toggletip-popover">
+                        Number of times a repositioning ambulance was diverted mid-trip to respond directly to a new emergency call.
+                      </div>
+                    </div>
+                    <div class="metric-compare">
+                      <div class="metric-col"><span class="pane-tag tag-a">A</span><strong id="m-left-redirects">0</strong></div>
+                      <div class="metric-col map-b-only"><span class="pane-tag tag-b">B</span><strong id="m-right-redirects">0</strong></div>
+                      <div class="metric-delta map-b-only" id="m-delta-redirects">--</div>
+                    </div>
+                  </article>
+                </div>
+              </div>
+            </div>
+          </section>
+        </div>
+      </aside>
+
+      <main class="stage" id="map-stage">
+        <div class="transport-deck">
+          <div class="transport-controls" role="group" aria-label="Simulation playback controls">
+            <span id="sim-status-pill" class="status-pill ready">Ready</span>
+            <span id="sim-clock" class="clock-readout" aria-live="off">17:00:00</span>
+            <button id="btn-play-pause" type="button" class="primary-btn play-cta">
+              <svg class="play-icon" width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><polygon points="6,4 20,12 6,20"></polygon></svg>
+              <svg class="pause-icon" width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="4" width="4" height="16"></rect><rect x="14" y="4" width="4" height="16"></rect></svg>
+              <span id="btn-play-pause-label">Play</span>
+            </button>
+            <button id="btn-cancel-live" type="button" class="danger-btn compact-btn" hidden>Cancel</button>
+            <button id="btn-step-back" type="button" class="ghost-btn" title="Step backward 1 minute (Left Arrow)">&minus;1m</button>
+            <button id="btn-step-fwd" type="button" class="ghost-btn" title="Advance simulation by 1 minute (Right Arrow)">+1m</button>
+            <button id="btn-restart" type="button" class="ghost-btn" title="Restart simulation (R)">Restart</button>
+            <label class="speed-control" for="speed-slider">
+              <span class="speed-label-text">Speed</span>
+              <input id="speed-slider" type="range" min="0" max="1000" step="1" value="60" aria-label="Simulation speed" aria-valuetext="60x">
+              <strong id="speed-label">60x</strong>
+            </label>
+          </div>
+          <div class="timeline-controls">
+            <span class="timeline-label">Timeline</span>
+            <input id="timeline-scrubber" type="range" min="0" max="270" step="0.25" value="0" aria-label="Simulation timeline">
+            <div class="traffic-group">
+              <span id="traffic-pill" class="traffic-pill normal">Traffic 1.00&times;</span>
+              <button type="button" class="toggletip-btn" interestfor="tip-traffic" popovertarget="tip-traffic" popovertargetaction="toggle" aria-expanded="false" aria-describedby="tip-traffic" aria-label="Explain Traffic multiplier">i</button>
+              <div id="tip-traffic" popover="hint" role="tooltip" class="toggletip-popover">
+                Current road travel-time multiplier relative to a 1.00&times; free-flow baseline. Higher values indicate heavier Delhi NCR congestion.
+              </div>
+            </div>
+            <span id="timeline-meta" class="timeline-meta">-- / -- min</span>
+          </div>
+        </div>
+
+        <div class="map-area">
+          <div id="mobile-pane-switcher" class="mobile-pane-switcher" role="group" aria-label="Select visible map on small screens">
+            <button id="btn-mobile-pane-left" type="button" class="seg-btn active" aria-pressed="true">Map A</button>
+            <button id="btn-mobile-pane-right" type="button" class="seg-btn" aria-pressed="false">Map B</button>
+          </div>
+
+          <div id="isolation-banner" class="isolation-banner" hidden>
+            <span id="isolation-banner-text">Isolating Unit #0</span>
+            <div class="isolation-banner-actions">
+              <button id="btn-banner-inspect" type="button" class="secondary-btn compact-btn">Inspect Unit</button>
+              <button id="btn-banner-follow" type="button" class="ghost-btn compact-btn" aria-pressed="false">Follow</button>
+              <button id="btn-banner-exit" type="button" class="primary-btn compact-btn">Show All Units</button>
+            </div>
+          </div>
+
+          <div id="debrief-banner" class="debrief-banner" hidden>
+            <div class="debrief-copy">
+              <strong id="debrief-title">Simulation Complete</strong>
+              <span id="debrief-summary"></span>
+            </div>
+            <div class="debrief-actions">
+              <button id="btn-debrief-metrics" type="button" class="primary-btn compact-btn">Inspect Metrics</button>
+              <button id="btn-debrief-export" type="button" class="ghost-btn compact-btn">Export CSV</button>
+              <button id="btn-debrief-replay" type="button" class="ghost-btn compact-btn">Replay</button>
+              <button id="btn-debrief-dismiss" type="button" class="ghost-btn compact-btn" aria-label="Dismiss simulation summary">Close</button>
+            </div>
+          </div>
+
+          <div id="map-split" class="map-split" data-mobile-pane="left">
+            <section class="map-pane" id="pane-left" aria-label="Map A">
+              <div class="pane-header">
+                <div class="pane-title">
+                  <span class="pane-tag tag-a">Map A</span>
+                  <strong id="pane-left-engine-label">Nearest First</strong>
+                  <span class="pane-sep" aria-hidden="true">&middot;</span>
+                  <span id="pane-left-context" class="pane-context">Replay</span>
+                </div>
+                <div class="pane-mini-kpis">
+                  <span>Avg <strong id="kpi-left-mean">--</strong></span>
+                  <span title="Critical emergencies reached within 8 minutes">Crit &le;8m <strong id="kpi-left-target">--</strong></span>
+                  <span>Waiting <strong id="kpi-left-waiting">0</strong></span>
+                </div>
+              </div>
+              <div class="map-canvas-wrap">
+                <div id="map-left" class="map-canvas" role="region" aria-label="Map A interactive Delhi NCR road map"></div>
+                <div id="map-overlay-left" class="map-status-overlay" role="status">
+                  <div class="map-spinner" aria-hidden="true"></div>
+                  <p id="map-overlay-text-left">Loading Delhi NCR map&hellip;</p>
+                  <button id="btn-map-retry-left" type="button" class="secondary-btn compact-btn" hidden>Retry Map</button>
+                </div>
+                <div class="map-toolbar" data-toolbar-pane="left" role="group" aria-label="Map A zoom controls">
+                  <button id="btn-zoom-in-left" type="button" class="map-tool-btn" data-zoom-action="in" data-pane="left" title="Zoom in Map A" aria-label="Zoom in Map A">+</button>
+                  <button id="btn-zoom-out-left" type="button" class="map-tool-btn" data-zoom-action="out" data-pane="left" title="Zoom out Map A" aria-label="Zoom out Map A">&minus;</button>
+                  <button id="btn-zoom-reset-left" type="button" class="map-tool-btn" data-zoom-action="reset" data-pane="left" title="Reset Map A view" aria-label="Reset Map A view">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path>
+                      <path d="M3 3v5h5"></path>
+                    </svg>
+                  </button>
+                </div>
+              </div>
+            </section>
+
+            <div
+              id="split-divider"
+              class="split-divider"
+              role="separator"
+              aria-orientation="vertical"
+              aria-label="Resize Map A and Map B split"
+              aria-valuemin="20"
+              aria-valuemax="80"
+              aria-valuenow="50"
+              tabindex="0"
+            >
+              <span class="divider-grip" aria-hidden="true"></span>
+            </div>
+
+            <section class="map-pane" id="pane-right" aria-label="Map B">
+              <div class="pane-header">
+                <div class="pane-title">
+                  <span class="pane-tag tag-b">Map B</span>
+                  <strong id="pane-right-engine-label">Nearest First</strong>
+                  <span class="pane-sep" aria-hidden="true">&middot;</span>
+                  <span id="pane-right-context" class="pane-context">Replay</span>
+                </div>
+                <div class="pane-mini-kpis">
+                  <span>Avg <strong id="kpi-right-mean">--</strong></span>
+                  <span title="Critical emergencies reached within 8 minutes">Crit &le;8m <strong id="kpi-right-target">--</strong></span>
+                  <span>Waiting <strong id="kpi-right-waiting">0</strong></span>
+                </div>
+              </div>
+              <div class="map-canvas-wrap">
+                <div id="map-right" class="map-canvas" role="region" aria-label="Map B interactive Delhi NCR road map"></div>
+                <div id="map-overlay-right" class="map-status-overlay">
+                  <div class="map-spinner" aria-hidden="true"></div>
+                  <p id="map-overlay-text-right">Loading Delhi NCR map&hellip;</p>
+                  <button id="btn-map-retry-right" type="button" class="secondary-btn compact-btn" hidden>Retry Map</button>
+                </div>
+                <div class="map-toolbar" data-toolbar-pane="right" role="group" aria-label="Synchronized map zoom controls">
+                  <button id="btn-zoom-in-right" type="button" class="map-tool-btn" data-zoom-action="in" data-pane="right" title="Zoom in" aria-label="Zoom in">+</button>
+                  <button id="btn-zoom-out-right" type="button" class="map-tool-btn" data-zoom-action="out" data-pane="right" title="Zoom out" aria-label="Zoom out">&minus;</button>
+                  <button id="btn-zoom-reset-right" type="button" class="map-tool-btn" data-zoom-action="reset" data-pane="right" title="Reset Delhi NCR view" aria-label="Reset map view">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path>
+                      <path d="M3 3v5h5"></path>
+                    </svg>
+                  </button>
+                </div>
+              </div>
+            </section>
+          </div>
+
+          <div id="map-legend" class="map-legend">
+            <button id="btn-toggle-legend" type="button" class="legend-toggle-btn" aria-expanded="false" aria-controls="map-legend-body">
+              <span class="swatch idle" aria-hidden="true"></span>
+              <span>Status Key</span>
+            </button>
+            <div id="map-legend-body" class="map-legend-body" hidden>
+              <div class="legend-section">
+                <h4>Units</h4>
+                <ul class="legend-grid compact-legend">
+                  <li><span class="swatch idle"></span>Idle (circle)</li>
+                  <li><span class="swatch to-call"></span>En route</li>
+                  <li><span class="swatch on-scene"></span>On scene</li>
+                  <li><span class="swatch to-hospital"></span>Transporting</li>
+                  <li><span class="swatch reposition"></span>Repositioning</li>
+                </ul>
+              </div>
+              <div class="legend-section">
+                <h4>Calls &amp; Routes</h4>
+                <ul class="legend-grid compact-legend">
+                  <li><span class="swatch call"></span>Critical call</li>
+                  <li><span class="swatch call-standard"></span>Standard call</li>
+                  <li><span class="swatch route-call"></span>En-route trail</li>
+                  <li><span class="swatch route-hospital"></span>Hospital route</li>
+                </ul>
+              </div>
+              <div class="legend-section">
+                <h4>Infrastructure</h4>
+                <ul class="legend-grid compact-legend">
+                  <li><span class="swatch station"></span>Home station</li>
+                  <li><span class="swatch zone"></span>Dispatch zone</li>
+                  <li><span class="swatch surge"></span>Surge zone</li>
+                  <li><span class="swatch hospital"></span>Hospital</li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- BOTTOM ACTIVE EMERGENCIES BAR -->
+        <section id="emergencies-bar" class="emergencies-bar is-empty" aria-label="Active emergencies and dispatch log">
+          <div class="emergencies-header">
+            <div class="emergencies-tabs" role="tablist" aria-label="Bottom panel views">
+              <button id="btn-bottom-emergencies" type="button" role="tab" aria-selected="true" aria-controls="emergencies-list" tabindex="0" class="bottom-tab active">
+                Active Emergencies <span id="emergencies-count" class="count-badge">0</span>
+              </button>
+              <button id="btn-bottom-log" type="button" role="tab" aria-selected="false" aria-controls="event-feed" tabindex="-1" class="bottom-tab">
+                Dispatch Log
+              </button>
+              <button id="btn-bottom-charts" type="button" role="tab" aria-selected="false" aria-controls="charts-panel" tabindex="-1" class="bottom-tab">
+                Charts
+              </button>
+            </div>
+            <div class="emergencies-controls">
+              <label class="inline-field map-b-only">
+                <span>View:</span>
+                <select id="emergencies-pane-select" class="mini-select" aria-label="Select map for emergencies bar">
+                  <option value="both" selected>Both (A &amp; B)</option>
+                  <option value="left">Map A</option>
+                  <option value="right">Map B</option>
+                </select>
+              </label>
+              <button id="btn-toggle-emergencies" type="button" class="ghost-btn compact-btn" aria-expanded="true" aria-controls="emergencies-body">Collapse</button>
+            </div>
+          </div>
+
+          <div id="emergencies-body" class="emergencies-body">
+            <div id="emergencies-list" class="emergencies-list" role="tabpanel" aria-labelledby="btn-bottom-emergencies"></div>
+            <div id="event-feed" class="event-feed-container" role="tabpanel" aria-labelledby="btn-bottom-log" hidden></div>
+            <div id="charts-panel" class="charts-panel" role="tabpanel" aria-labelledby="btn-bottom-charts" hidden>
+              <article class="chart-card">
+                <header class="chart-head">
+                  <span class="chart-title">Avg Response Time Over Shift</span>
+                  <span id="chart-readout-resp" class="chart-readout">--</span>
+                </header>
+                <div id="chart-resp-over-time" class="chart-svg-wrap" data-scrub-chart="true"></div>
+              </article>
+              <article class="chart-card">
+                <header class="chart-head">
+                  <span class="chart-title">Response Time CDF (SLA)</span>
+                  <span id="chart-readout-cdf" class="chart-readout">--</span>
+                </header>
+                <div id="chart-resp-cdf" class="chart-svg-wrap"></div>
+              </article>
+              <article class="chart-card">
+                <header class="chart-head">
+                  <span class="chart-title">Waiting Queue &amp; Fleet Load</span>
+                  <span id="chart-readout-queue" class="chart-readout">--</span>
+                </header>
+                <div id="chart-queue-util" class="chart-svg-wrap" data-scrub-chart="true"></div>
+              </article>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <dialog id="help-dialog" class="help-dialog" aria-labelledby="help-dialog-title">
+    <div class="help-dialog-head">
+      <h2 id="help-dialog-title">Dispatcher Reference &amp; Shortcuts</h2>
+      <button id="btn-help-close" type="button" class="ghost-btn compact-btn">Close</button>
+    </div>
+    <div class="help-dialog-body">
+      <section class="help-section">
+        <h3>Workflows</h3>
+        <ul class="help-bullets">
+          <li><strong>Saved Replay vs Live Run:</strong> Saved Replay plays pre-recorded emergencies deterministically; Live Run simulates custom scenarios, fleet sizes, and seeds via the local server.</li>
+          <li><strong>Split vs Single:</strong> Compare Map A and Map B side-by-side (synchronized cameras by default) or switch to Single for a full-width map.</li>
+          <li><strong>Unit Isolation:</strong> Click any ambulance on the map or in the Fleet tab to isolate its route and compare Map A vs Map B status.</li>
+        </ul>
+      </section>
+      <section class="help-section">
+        <h3>Dispatch Policies</h3>
+        <ul class="help-bullets">
+          <li><strong>Nearest First:</strong> Greedy baseline that dispatches the closest idle ambulance to each incoming call.</li>
+          <li><strong>RL Dispatch (Version A):</strong> Reinforcement learning policy that selects which free ambulance to dispatch based on future coverage.</li>
+          <li><strong>RL Deep Score (Version B):</strong> Full 3-decision policy handling dispatch, proactive standby repositioning, and queue prioritization.</li>
+        </ul>
+      </section>
+      <section class="help-section">
+        <h3>Keyboard Shortcuts</h3>
+        <dl class="shortcut-list">
+          <dt><kbd>Space</kbd></dt><dd>Play / Pause simulation</dd>
+          <dt><kbd>&rarr;</kbd> / <kbd>]</kbd></dt><dd>Step forward 1 minute</dd>
+          <dt><kbd>&larr;</kbd> / <kbd>[</kbd></dt><dd>Step backward 1 minute</dd>
+          <dt><kbd>+</kbd> / <kbd>&minus;</kbd></dt><dd>Increase / decrease playback speed</dd>
+          <dt><kbd>R</kbd></dt><dd>Restart simulation from start time</dd>
+          <dt><kbd>V</kbd> / <kbd>S</kbd></dt><dd>Toggle Split/Single view &middot; Toggle Sync Maps</dd>
+          <dt><kbd>1</kbd>&ndash;<kbd>4</kbd></dt><dd>Switch sidebar tab (Controls, Layers, Fleet, Metrics)</dd>
+          <dt><kbd>Esc</kbd></dt><dd>Exit unit isolation &amp; clear selected emergency</dd>
+          <dt><kbd>?</kbd></dt><dd>Open or close this reference dialog</dd>
+        </dl>
+      </section>
+      <section class="help-section">
+        <h3>Response Targets</h3>
+        <ul class="help-bullets">
+          <li><strong>Critical (Priority 1):</strong> Target arrival within 8 minutes.</li>
+          <li><strong>Standard (Priority 2):</strong> Target arrival within 15 minutes.</li>
+          <li><strong>Traffic Multiplier:</strong> Scales road travel time relative to 1.00&times; free-flow speed.</li>
+        </ul>
+      </section>
+      <section class="help-section">
+        <h3>Map Status Key</h3>
+        <ul class="legend-grid">
+          <li><span class="swatch idle"></span>Idle</li>
+          <li><span class="swatch to-call"></span>En route</li>
+          <li><span class="swatch on-scene"></span>On scene</li>
+          <li><span class="swatch to-hospital"></span>Transporting</li>
+          <li><span class="swatch reposition"></span>Repositioning</li>
+          <li><span class="swatch call"></span>Critical call</li>
+          <li><span class="swatch call-standard"></span>Standard call</li>
+          <li><span class="swatch route-call"></span>En-route trail</li>
+          <li><span class="swatch route-hospital"></span>Hospital route</li>
+          <li><span class="swatch station"></span>Home station</li>
+          <li><span class="swatch zone"></span>Dispatch zone</li>
+          <li><span class="swatch surge"></span>Surge zone</li>
+          <li><span class="swatch hospital"></span>Hospital</li>
+        </ul>
+      </section>
+    </div>
+  </dialog>
+
+  <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
